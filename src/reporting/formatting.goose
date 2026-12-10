@@ -69,8 +69,8 @@ fn append_byte(out: u8[>..]&, byte: u8) {
     } else if byte < 32 || byte >= 127 {
         let hex = "0123456789ABCDEF";
         out.append("\\x");
-        out.push(hex[(byte / 16)as i64]);
-        out.push(hex[(byte % 16)as i64]);
+        out.push(hex[(byte / 16) as i64]);
+        out.push(hex[(byte % 16) as i64]);
     } else {
         out.push(byte);
     }

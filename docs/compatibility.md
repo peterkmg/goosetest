@@ -1,23 +1,24 @@
 # Compiler and style contract
 
-The current compiler baseline is Goose v2026.5 (runtime `e5a0f153665a`) on
+The current compiler baseline is Goose v2026.6 (runtime `7dae532b125a`) on
 macOS arm64. Discovery accepts file-local namespace aliases in test and hook
 signatures. The compiler probes cover UFCS lookup through the receiver's
 namespace and a matching assertion overload alongside an unrelated local overload.
 
 On macOS arm64, `task test` passed all 25 independent verification steps.
-`task check` passed 404 repository cases, four basic consumer cases, and style
-checks on 195 shipping Goose files. An external consumer using the installed
-CLI and runtime returned 0 with all four cases passing and 1 after an injected
-assertion failure.
+`task check` passed 406 repository cases, four basic consumer cases, and style
+checks on 195 shipping Goose files. An installed CLI in a temporary prefix ran an
+external copy of the basic example from an unrelated directory and returned 0
+with all four cases passing, then exactly 1 after one injected assertion failure.
 
-The Linux x86_64 release also built the CLI and passed all four basic consumer
-cases on Ubuntu 24.04 with GCC 14.2 in both debug and optimized profiles.
-Strict gcov coverage completed in both profiles. The debug report covered both
-calculator functions. GCC eliminated their symbols in the optimized build.
+The [v2026.6 migration record](upgrading_goose_v2026.6.md) lists the changes this
+upgrade required. Native adapter support has been verified on macOS arm64 with
+v2026.6; the newest compiler used for a Linux x86_64 run is v2026.5, which built
+the CLI and passed all four basic consumer cases on Ubuntu 24.04 with GCC 14.2 in
+both debug and optimized profiles. Windows remains unverified.
 
 The [v2026.4 Linux verification record](upgrading_goose_v2026.4.md) documents
-the previous baseline.
+an earlier baseline.
 
 ## Historical v2026.3 baseline
 
@@ -131,7 +132,7 @@ Prerequisites on `PATH`: the pinned `goose` compiler, `clang`, Ruby, `goosefmt`,
 and Task. Linux in-process compilation also needs libc development headers. Use
 an unprivileged user because permission-denial checks must actually fail access.
 Native adapter support has
-been verified on macOS arm64 with v2026.5 and Linux x86_64 with v2026.4; Windows
+been verified on macOS arm64 with v2026.6 and Linux x86_64 with v2026.5; Windows
 remains unverified.
 
 From a clean checkout's root:

@@ -85,7 +85,7 @@ fn json_safe(value: u8) -> bool {
 }
 
 fn utf8_width(value: const u8[:], index: i64) -> i64 {
-    let first = value[index]as i64;
+    let first = value[index] as i64;
     if first < 128 {
         return 1;
     }
@@ -109,7 +109,7 @@ fn utf8_width(value: const u8[:], index: i64) -> i64 {
     var codepoint = first & (0x7F >> width);
     var offset = 1;
     while offset < width {
-        let byte = value[index + offset]as i64;
+        let byte = value[index + offset] as i64;
         if byte < 0x80 || byte > 0xBF {
             return 0;
         }

@@ -80,7 +80,7 @@ fn process_clean(result: process::ProcessResult) -> bool {
 
 fn stage_status(result: process::ProcessResult, execution: bool) -> i32 {
     if result.outcome == process::Outcome.Cancelled {
-        return (128 + result.signal)as i32;
+        return (128 + result.signal) as i32;
     }
     if result.cleanup_error != 0 || (result.pid > 0 && !result.reaped) {
         return 2;

@@ -321,7 +321,7 @@ fn decode_into(out: u8[>..]&, source: u8[:], token: discovery::Token) {
             } else if byte == '0' {
                 byte = 0;
             } else if byte == 'x' && at + 2 < end {
-                byte = (hex(source[at + 1]) * 16 + hex(source[at + 2]))as u8;
+                byte = (hex(source[at + 1]) * 16 + hex(source[at + 2])) as u8;
                 at += 2;
             }
         }
@@ -335,9 +335,9 @@ fn hex(byte: u8) -> i64 {
         return byte - '0';
     }
     if byte >= 'a' && byte <= 'f' {
-        return (byte - 'a')as i64 + 10;
+        return (byte - 'a') as i64 + 10;
     }
-    return (byte - 'A')as i64 + 10;
+    return (byte - 'A') as i64 + 10;
 }
 
 fn comment(token: discovery::Token) -> bool {

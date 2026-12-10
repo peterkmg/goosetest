@@ -11,8 +11,8 @@ fn encoded_byte(byte: u8) -> u8[>..] {
     } else if byte < 32 || byte >= 127 {
         let hex = "0123456789ABCDEF";
         result.append("\\x");
-        result.push(hex[(byte / 16)as i64]);
-        result.push(hex[(byte % 16)as i64]);
+        result.push(hex[(byte / 16) as i64]);
+        result.push(hex[(byte % 16) as i64]);
     } else {
         result.push(byte);
     }

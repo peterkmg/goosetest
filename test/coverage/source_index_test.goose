@@ -70,6 +70,28 @@ fn test_namespace_functions(outer: goosetest::Test&) {
     }
 }
 
+fn test_v2026_6_modifiers(outer: goosetest::Test&) {
+    with_index() {
+        buffers =>
+        var source: u8[>..] = [];
+        source.append("namespace alpha;\n");
+        source.append("fn one() {}\n");
+        source.append("trusted fn guarded() {}\n");
+        source.append("coro fn gen() -> i64 yield i64 resume i64 { yield 1; return 2; }\n");
+        source.append("trusted coro fn mixed() {}\n");
+        source.append("fn two() {}\n");
+        assert(coverage::scan_source("src/a.goose", source[..], buffers) ==
+            coverage::SourceIndexError.None);
+        assert(coverage::finish_index(buffers) == coverage::SourceIndexError.None);
+        assert(buffers.functions.len == 5);
+        assert(joined(buffers) == str(
+            "alpha::one:2\nalpha::guarded:3\nalpha::gen:4\nalpha::mixed:5\nalpha::two:6\n"));
+        assert(joined_keys(buffers) == str(
+            "alpha_one\nalpha_guarded\nalpha_gen\nalpha_mixed\nalpha_two\n"));
+        assert(buffers.warnings.len == 0);
+    }
+}
+
 fn test_methods_and_generics(outer: goosetest::Test&) {
     with_index() {
         buffers =>

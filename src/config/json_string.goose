@@ -147,17 +147,17 @@ fn append_codepoint(reader: Reader&, code: i64) {
     if code <= 0x7f {
         reader.text.push(code as u8);
     } else if code <= 0x7ff {
-        reader.text.push((0xc0 | (code >> 6))as u8);
-        reader.text.push((0x80 | (code & 63))as u8);
+        reader.text.push((0xc0 | (code >> 6)) as u8);
+        reader.text.push((0x80 | (code & 63)) as u8);
     } else if code <= 0xffff {
-        reader.text.push((0xe0 | (code >> 12))as u8);
-        reader.text.push((0x80 | ((code >> 6) & 63))as u8);
-        reader.text.push((0x80 | (code & 63))as u8);
+        reader.text.push((0xe0 | (code >> 12)) as u8);
+        reader.text.push((0x80 | ((code >> 6) & 63)) as u8);
+        reader.text.push((0x80 | (code & 63)) as u8);
     } else {
-        reader.text.push((0xf0 | (code >> 18))as u8);
-        reader.text.push((0x80 | ((code >> 12) & 63))as u8);
-        reader.text.push((0x80 | ((code >> 6) & 63))as u8);
-        reader.text.push((0x80 | (code & 63))as u8);
+        reader.text.push((0xf0 | (code >> 18)) as u8);
+        reader.text.push((0x80 | ((code >> 12) & 63)) as u8);
+        reader.text.push((0x80 | ((code >> 6) & 63)) as u8);
+        reader.text.push((0x80 | (code & 63)) as u8);
     }
 }
 

@@ -17,7 +17,8 @@ example, `namespace gt = goosetest;` allows `gt::Test&` in a case or hook.
 The declared suite namespace supplies the stable ID. Top-level `test_*` functions accept `(t: goosetest::Test&)` or
 `(t: goosetest::Test&, f: Fixture&)`. Parameter names do not affect identity.
 Multiline signatures, ordinary comments and trailing parameter commas are accepted.
-Only an optional single `inline` modifier is allowed. Generic, recursive, thread,
+Only an optional single `inline` modifier is allowed. Tests and hooks with any other
+function modifier fail, including `trusted` and `coro`. Generic, recursive, thread,
 foreign and qualified tests fail, as do return types and forward declarations.
 
 A file may declare one local nongeneric `struct Fixture`, before or after tests.
@@ -92,7 +93,7 @@ inventory limits apply independently before syntax scanning.
 
 ## Verification
 
-From the repository root with Goose v2026.5, choose a temporary cache/output path:
+From the repository root with Goose v2026.6, choose a temporary cache/output path:
 
 ```sh
 goose build --debug main.goose -o /tmp/goosetest

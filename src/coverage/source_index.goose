@@ -393,7 +393,8 @@ fn source_walk(
                 continue;
             }
             if text == "checkfree" || text == "export" || text == "extern" || text == "simd"
-                || text == "inline" || text == "recursive" || text == "root" || text == "reusable" {
+                || text == "inline" || text == "recursive" || text == "root" || text == "reusable"
+                || text == "trusted" || text == "coro" {
                 at += 1;
                 continue;
             }

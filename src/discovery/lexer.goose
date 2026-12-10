@@ -278,10 +278,10 @@ fn hex_value(byte: u8) -> i64 {
         return byte - '0';
     }
     if byte >= 'a' && byte <= 'f' {
-        return (byte - 'a')as i64 + 10;
+        return (byte - 'a') as i64 + 10;
     }
     if byte >= 'A' && byte <= 'F' {
-        return (byte - 'A')as i64 + 10;
+        return (byte - 'A') as i64 + 10;
     }
     return -1;
 }

@@ -35,6 +35,18 @@ fn test_unsupported_modifiers(outer: goosetest::Test&) {
     check("fn nested::test_x(t: goosetest::Test&) {}", discovery::SyntaxIssue.FunctionModifiers);
 }
 
+fn test_v2026_6_modifiers(outer: goosetest::Test&) {
+    check("trusted fn test_x(t: goosetest::Test&) {}", discovery::SyntaxIssue.FunctionModifiers);
+    check("coro fn test_x(t: goosetest::Test&) {}", discovery::SyntaxIssue.FunctionModifiers);
+    check("inline trusted fn test_x(t: goosetest::Test&) {}", discovery::SyntaxIssue.FunctionModifiers);
+    check("trusted inline fn test_x(t: goosetest::Test&) {}", discovery::SyntaxIssue.FunctionModifiers);
+    check("trusted fn before_each(f: Fixture&) {}", discovery::SyntaxIssue.FunctionModifiers);
+    check("coro fn after_all() {}", discovery::SyntaxIssue.FunctionModifiers);
+    syntax_support::expect_error(
+        "namespace sample;\nstruct Fixture {}\ntrusted fn helper() {}\ncoro fn test_x(t: goosetest::Test&) {}",
+        discovery::SyntaxIssue.FunctionModifiers, 4);
+}
+
 fn test_hook_signatures(outer: goosetest::Test&) {
     check("fn before_all(f: Fixture&) {}", discovery::SyntaxIssue.HookSignature);
     check("fn after_all(t: goosetest::Test&, f: Fixture&) {}", discovery::SyntaxIssue.HookSignature);

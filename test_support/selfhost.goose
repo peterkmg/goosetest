@@ -21,7 +21,7 @@ fn root() -> u8[>..] {
     assert(length < 4096);
     var path: u8[>..] = [];
     for index in 0..length {
-        path.push(native_root_byte(index)as u8);
+        path.push(native_root_byte(index) as u8);
     }
     return path;
 }

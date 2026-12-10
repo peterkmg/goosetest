@@ -20,8 +20,8 @@ fn escaped(value: u8[:]) -> u8[>..] {
             result.append("\\\\");
         } else if byte < 32 || byte == 127 {
             result.append("\\x");
-            result.push(hex[(byte / 16)as i64]);
-            result.push(hex[(byte % 16)as i64]);
+            result.push(hex[(byte / 16) as i64]);
+            result.push(hex[(byte % 16) as i64]);
         } else {
             result.push(byte);
         }

@@ -119,7 +119,8 @@ fn top_declaration(parser: Parser&) {
         parser.at += 1;
         return;
     }
-    if text == "recursive" || text == "extern" || text == "export" || text == "simd" || text == "checkfree" {
+    if text == "recursive" || text == "extern" || text == "export" || text == "simd" || text == "checkfree"
+        || text == "trusted" || text == "coro" {
         parser.prefix_bad = true;
         parser.prefix_started = true;
         parser.at += 1;

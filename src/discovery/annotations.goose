@@ -88,7 +88,7 @@ fn decode_string(quoted: u8[:]) -> u8[>..] {
             byte = quoted[at];
             at += 1;
             if byte == 'x' {
-                byte = (hex_value(quoted[at]) * 16 + hex_value(quoted[at + 1]))as u8;
+                byte = (hex_value(quoted[at]) * 16 + hex_value(quoted[at + 1])) as u8;
                 at += 2;
             } else if byte == 'n' {
                 byte = '\n';
