@@ -8,7 +8,7 @@ Usage: goosetest <list|check-mirror|test|fuzz> [--project PATH] [--help]
 
 list          List selected stable IDs, source locations, kinds and disabled reasons.
 test          Discover, generate, compile and execute (including fuzz seed replay).
-fuzz          Build and run selected fuzz_* targets with Clang libFuzzer and sanitizers.
+fuzz          Build and run selected fuzz_* targets with libFuzzer or honggfuzz.
 check-mirror  Validate full layout and declarations; report file correspondence.
 --project     Project directory; defaults to current directory. May precede command.
 --target NAME                 Select a configured target; repeatable. --target all selects all.
@@ -27,12 +27,13 @@ Timeouts accept integers 1 through 86400; termination grace is 1 second.
 --coverage-output PATH         Test only: report path; default coverage/goose.json.
 --no-coverage                  Test only: disable coverage collection and report writing.
 --coverage-strict              Test only: coverage failure exits 2; default warns and preserves status.
---fuzz-time-seconds N          Fuzz only: libFuzzer -max_total_time in seconds (1 through 86400).
---fuzz-runs N                  Fuzz only: libFuzzer -runs iteration count (1 through 1000000000).
---fuzz-cc PATH                 Fuzz only: Clang executable for libFuzzer; defaults to clang.
+--fuzz-engine MODE             Fuzz only: auto (default), libfuzzer (Clang), or honggfuzz (Clang/GCC).
+--fuzz-time-seconds N          Fuzz only: max fuzz duration in seconds (1 through 86400).
+--fuzz-runs N                  Fuzz only: max fuzz iterations (1 through 1000000000).
+--fuzz-cc PATH                 Fuzz only: C compiler or hfuzz-* wrapper (GCC auto-selects honggfuzz).
 --fuzz-corpus PATH             Fuzz only: writable corpus directory override.
 --fuzz-artifacts PATH          Fuzz only: crash artifact output directory override.
---no-sanitizers                Fuzz only: link -fsanitize=fuzzer without ASan/UBSan.
+--no-sanitizers                Fuzz only: disable ASan/UBSan instrumentation.
 Coverage is on by default for test; failures warn unless --coverage-strict.
 Coverage builds use a separate compiler cache partition; toggling --no-coverage may rebuild.
 Fuzz builds use a separate compiler cache partition and replay testdata/fuzz/<ns>/<fn> seeds.

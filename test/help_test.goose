@@ -10,6 +10,7 @@ fn test_help_documents_commands_and_fuzz_flags(t: goosetest::Test&) {
     t.assert_contains("check-mirror", text);
     t.assert_contains("test", text);
     t.assert_contains("fuzz", text);
+    t.assert_contains("--fuzz-engine", text);
     t.assert_contains("--fuzz-time-seconds", text);
     t.assert_contains("--fuzz-runs", text);
     t.assert_contains("--fuzz-cc", text);

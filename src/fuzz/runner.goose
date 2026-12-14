@@ -1,4 +1,4 @@
-// Clang libFuzzer orchestration reusing goosetest's workspace cache and ephemeral staging.
+// LibFuzzer and honggfuzz orchestration reusing goosetest's workspace cache and ephemeral staging.
 namespace fuzz;
 
 import os;
@@ -6,8 +6,6 @@ import std;
 
 import src.arguments;
 import src.config.model;
-import src.coverage.model;
-import src.coverage.provider;
 import src.discovery.manifest;
 import src.discovery.mirror;
 import src.discovery.selection;
@@ -15,7 +13,9 @@ import src.execution.command;
 import src.execution.outcome;
 import src.execution.pipeline;
 import src.execution.targets;
+import src.fuzz.engine;
 import src.fuzz.generate;
+import src.fuzz.honggfuzz;
 import src.generation.model;
 import src.platform.coverage_io;
 import src.platform.filesystem;
@@ -38,49 +38,13 @@ struct CaseTarget {
 }
 
 struct BuildPlan {
-    clang: const u8[:],
+    resolved: fuzz_engine::Plan&,
     wrapper: const u8[:],
     fuzz_root: const u8[:],
     driver: const u8[:],
     header: const u8[:],
     binary: const u8[:],
     goose_home: const u8[:],
-}
-
-fn resolve_clang(
-    options: arguments::Options&, scratch: const u8[:], limits: process::Limits, out: u8[>..]&
-) -> i32 {
-    if options.fuzz_cc.len > 0 {
-        return verify_clang_candidate(options.fuzz_cc[..], options.project, scratch, limits, out);
-    }
-    var env_cc: u8[>..] = [];
-    if env("GOOSE_CC", env_cc) && env_cc.len > 0 {
-        if verify_clang_candidate(env_cc[..], options.project, scratch, limits, out) == 0 {
-            return 0;
-        }
-    }
-    return verify_clang_candidate("clang", options.project, scratch, limits, out);
-}
-
-fn verify_clang_candidate(
-    name: const u8[:], project: const u8[:], scratch: const u8[:], limits: process::Limits,
-    out: u8[>..]&
-) -> i32 {
-    var path: u8[>..] = [];
-    if !coverage::find_tool(name, path) {
-        return 2;
-    }
-    var version: u8[>..] = [];
-    let probe = coverage::version_text(path[..], project, scratch, limits, version);
-    if probe.outcome == coverage::ProbeOutcome.Cancelled {
-        return 128 + probe.signal;
-    }
-    if probe.outcome != coverage::ProbeOutcome.Completed
-        || coverage::classify_version(version[..]) != coverage::Backend.Llvm {
-            return 2;
-    }
-    out.append(path[..]);
-    return 0;
 }
 
 fn case_directory_name(manifest: discovery::Manifest&, case_index: i64) -> u8[>..] {
@@ -90,18 +54,26 @@ fn case_directory_name(manifest: discovery::Manifest&, case_index: i64) -> u8[>.
         discovery::manifest_text(manifest, entry.name));
 }
 
-fn prepare_fuzz_dirs(
-    options: arguments::Options&, target: command::Target, manifest: discovery::Manifest&,
-    case_index: i64, dirs: Directories
+fn prepare_case_root(
+    target: command::Target, manifest: discovery::Manifest&, case_index: i64, root: u8[>..]&
 ) -> i32 {
     let key = command::target_key(target);
     let case_dir = case_directory_name(manifest, case_index);
-    let cache_mode: const u8[:] = if options.no_sanitizers {
-        "fuzz-nosan"
-    } else {
-        "fuzz"
-    };
-    dirs.root.append(str(target.workspace, "/fuzz/", key, "/", case_dir));
+    root.append(str(target.workspace, "/fuzz/", key, "/", case_dir));
+    if staging::ensure_dir(root[..]) != 0 {
+        write_stderr("ERROR: cannot create fuzz workspace directory; check permissions and paths.\n");
+        return 2;
+    }
+    return 0;
+}
+
+fn prepare_engine_dirs(
+    options: arguments::Options&, target: command::Target, resolved: fuzz_engine::Plan&,
+    dirs: Directories
+) -> i32 {
+    let key = command::target_key(target);
+    let cache_mode = fuzz_engine::cache_partition(resolved.engine, resolved.family,
+        options.no_sanitizers);
     dirs.goose_home.append(str(target.workspace, "/goose_home/", key, "/", cache_mode));
     if options.fuzz_corpus.len > 0 {
         dirs.corpus.append(options.fuzz_corpus);
@@ -113,7 +85,7 @@ fn prepare_fuzz_dirs(
     } else {
         dirs.artifacts.append(str(dirs.root, "/artifacts"));
     }
-    if staging::ensure_dir(dirs.root[..]) != 0 || staging::ensure_dir(dirs.goose_home[..]) != 0
+    if staging::ensure_dir(dirs.goose_home[..]) != 0
         || ensure_user_dir(options.project, dirs.corpus[..]) != 0
         || ensure_user_dir(options.project, dirs.artifacts[..]) != 0 {
             write_stderr("ERROR: cannot create fuzz workspace directories; check permissions and paths.\n");
@@ -141,7 +113,8 @@ fn build_fuzzer(
 ) -> i32 {
     var env_entries: const u8[:][>..] = [];
     let e_flag = "GOOSETEST_FUZZ_CC=1";
-    let e_cc = str("GOOSETEST_FUZZ_REAL_CC=", plan.clang);
+    let e_engine = str("GOOSETEST_FUZZ_ENGINE=", fuzz_engine::engine_name(plan.resolved.engine));
+    let e_cc = str("GOOSETEST_FUZZ_REAL_CC=", plan.resolved.compiler);
     let e_dir = str("GOOSETEST_FUZZ_DIR=", plan.fuzz_root);
     let e_drv = str("GOOSETEST_FUZZ_DRIVER=", plan.driver);
     let e_san: const u8[:] = if options.no_sanitizers {
@@ -149,11 +122,17 @@ fn build_fuzzer(
     } else {
         "GOOSETEST_FUZZ_SANITIZERS=1"
     };
+    var e_hfuzz_cc: u8[>..] = [];
     env_entries.push(e_flag);
+    env_entries.push(e_engine[..]);
     env_entries.push(e_cc[..]);
     env_entries.push(e_dir[..]);
     env_entries.push(e_drv[..]);
     env_entries.push(e_san);
+    if plan.resolved.hfuzz_cc_path.len > 0 {
+        e_hfuzz_cc = str("HFUZZ_CC_PATH=", plan.resolved.hfuzz_cc_path);
+        env_entries.push(e_hfuzz_cc[..]);
+    }
     var argv: const u8[:][>..] = [];
     argv.push(options.compiler);
     argv.push("build");
@@ -194,13 +173,17 @@ fn build_fuzzer(
     return status;
 }
 
-fn run_fuzzer_binary(
-    options: arguments::Options&, manifest: discovery::Manifest&, case_index: i64,
-    binary: const u8[:], corpus: const u8[:], artifacts: const u8[:]
-) -> i32 {
+fn seed_dir_for(manifest: discovery::Manifest&, case_index: i64) -> u8[>..] {
     let entry = manifest.cases[case_index];
     let suite = manifest.suites[entry.suite_index];
-    let identity = discovery::manifest_text(manifest, entry.identity);
+    return str("testdata/fuzz/", discovery::manifest_text(manifest, suite.namespace_name),
+        "/", discovery::manifest_text(manifest, entry.name));
+}
+
+fn run_libfuzzer_binary(
+    options: arguments::Options&, identity: const u8[:], seed_dir: const u8[:],
+    binary: const u8[:], corpus: const u8[:], artifacts: const u8[:]
+) -> i32 {
     var argv: const u8[:][>..] = [];
     argv.push(binary);
     let prefix = str("-artifact_prefix=", artifacts, "/");
@@ -216,10 +199,8 @@ fn run_fuzzer_binary(
         argv.push(runs_flag[..]);
     }
     argv.push(corpus);
-    let seed_dir = str("testdata/fuzz/", discovery::manifest_text(manifest, suite.namespace_name),
-        "/", discovery::manifest_text(manifest, entry.name));
-    if seed_dir_exists(options.project, seed_dir[..]) {
-        argv.push(seed_dir[..]);
+    if seed_dir_exists(options.project, seed_dir) {
+        argv.push(seed_dir);
     }
     var env_entries: const u8[:][>..] = [];
     if !options.no_sanitizers {
@@ -235,14 +216,33 @@ fn run_fuzzer_binary(
     return classify_fuzz_run(ran, identity, artifacts);
 }
 
-fn seed_dir_exists(project: const u8[:], relative: const u8[:]) -> bool {
-    let fd = filesystem::open_root(project);
-    if fd < 0 {
-        return false;
+fn execute_fuzzer(
+    options: arguments::Options&, resolved: fuzz_engine::Plan&, manifest: discovery::Manifest&,
+    case_index: i64, binary: const u8[:], dirs: Directories
+) -> i32 {
+    let identity = discovery::manifest_text(manifest, manifest.cases[case_index].identity);
+    let seed_dir = seed_dir_for(manifest, case_index);
+    write_stdout(str("FUZZ ", identity, ": starting (", fuzz_engine::engine_name(resolved.engine),
+        ", ", fuzz_engine::family_name(resolved.family), ")\n"));
+    if resolved.engine == fuzz_engine::Engine.Honggfuzz {
+        let work = str(dirs.root, "/hfuzz");
+        let report = str(work, "/HONGGFUZZ.REPORT.TXT");
+        return fuzz_honggfuzz::run(options, resolved.honggfuzz[..], identity,
+            fuzz_honggfuzz::RunPaths {
+                binary: binary,
+                corpus: dirs.corpus[..],
+                artifacts: dirs.artifacts[..],
+                work: work[..],
+                report: report[..],
+                seed_dir: seed_dir[..],
+            }, fuzz_deadline_seconds(options));
     }
-    let kind = filesystem::kind(fd, relative);
-    filesystem::close_project(fd);
-    return kind == filesystem::DIRECTORY;
+    return run_libfuzzer_binary(options, identity, seed_dir[..], binary, dirs.corpus[..],
+        dirs.artifacts[..]);
+}
+
+fn seed_dir_exists(project: const u8[:], relative: const u8[:]) -> bool {
+    return fuzz_honggfuzz::has_seed_dir(project, relative);
 }
 
 fn fuzz_deadline_seconds(options: arguments::Options&) -> i64 {
@@ -285,45 +285,49 @@ fn classify_fuzz_run(
 
 fn run_case(options: arguments::Options&, job: CaseTarget) -> i32 {
     var root: u8[>..] = [];
-    var corpus: u8[>..] = [];
-    var artifacts: u8[>..] = [];
-    var goose_home: u8[>..] = [];
-    if prepare_fuzz_dirs(options, job.target, job.manifest, job.case_index, Directories {
-        root: root,
-        corpus: corpus,
-        artifacts: artifacts,
-        goose_home: goose_home,
-    }) != 0 {
+    if prepare_case_root(job.target, job.manifest, job.case_index, root) != 0 {
         return 2;
     }
-    var clang: u8[>..] = [];
     let probe_limits = process::Limits {
         deadline_ms: options.compile_timeout_seconds * 1000,
         ..
     };
-    let clang_status = resolve_clang(options, root[..], probe_limits, clang);
-    if clang_status != 0 {
-        if clang_status == 2 {
-            write_stderr("ERROR: fuzz requires Clang with libFuzzer (set --fuzz-cc or put clang on PATH).\n");
+    var resolved = fuzz_engine::resolve(fuzz_engine::Request {
+        engine: options.fuzz_engine,
+        fuzz_cc: options.fuzz_cc[..],
+        project: options.project,
+        scratch: root[..],
+        limits: probe_limits,
+    });
+    if resolved.status != 0 {
+        if resolved.error.len > 0 {
+            write_stderr(str("ERROR: ", resolved.error, ".\n"));
         }
-        return clang_status;
+        return resolved.status;
+    }
+    var corpus: u8[>..] = [];
+    var artifacts: u8[>..] = [];
+    var goose_home: u8[>..] = [];
+    let dirs = Directories {
+        root: root,
+        corpus: corpus,
+        artifacts: artifacts,
+        goose_home: goose_home,
+    };
+    if prepare_engine_dirs(options, job.target, resolved, dirs) != 0 {
+        return 2;
     }
     var self_path: u8[>..] = [];
     if coverage_io::self_path(self_path) != 0 {
         write_stderr("ERROR: cannot locate goosetest executable for fuzz compiler wrapper.\n");
         return 2;
     }
-    return stage_and_run_case(options, job, clang[..], self_path[..], Directories {
-        root: root,
-        corpus: corpus,
-        artifacts: artifacts,
-        goose_home: goose_home,
-    });
+    return stage_and_run_case(options, job, resolved, self_path[..], dirs);
 }
 
 fn stage_and_run_case(
-    options: arguments::Options&, job: CaseTarget, clang: const u8[:], self_path: const u8[:],
-    dirs: Directories
+    options: arguments::Options&, job: CaseTarget, resolved: fuzz_engine::Plan&,
+    self_path: const u8[:], dirs: Directories
 ) -> i32 {
     var source: u8[>..] = [];
     var errors: u8[>..] = [];
@@ -365,7 +369,7 @@ fn stage_and_run_case(
     let header = str(dirs.root, "/fuzz_target.h");
     let binary = str(dirs.root, "/fuzzer");
     let build_status = build_fuzzer(options, job.target, BuildPlan {
-        clang: clang,
+        resolved: resolved,
         wrapper: self_path,
         fuzz_root: dirs.root[..],
         driver: driver[..],
@@ -376,10 +380,7 @@ fn stage_and_run_case(
     if build_status != 0 {
         return build_status;
     }
-    let identity = discovery::manifest_text(job.manifest, job.manifest.cases[job.case_index].identity);
-    write_stdout(str("FUZZ ", identity, ": starting\n"));
-    return run_fuzzer_binary(options, job.manifest, job.case_index, binary[..], dirs.corpus[..],
-        dirs.artifacts[..]);
+    return execute_fuzzer(options, resolved, job.manifest, job.case_index, binary[..], dirs);
 }
 
 fn run_target(

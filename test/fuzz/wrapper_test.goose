@@ -24,6 +24,7 @@ fn test_link_args_strip_shared_and_add_driver(t: goosetest::Test&) {
         fuzz_dir: "/tmp/fuzz",
         driver: "/tmp/fuzz/fuzz_driver.c",
         sanitizers: false,
+        ..
     };
     let incoming: const u8[:][9] = [
         "-O0", "-shared", "-Xlinker", "-soname", "-Xlinker", "libx.so",
@@ -36,6 +37,35 @@ fn test_link_args_strip_shared_and_add_driver(t: goosetest::Test&) {
     t.assert_false(contains_arg(out[..], "-shared"));
     t.assert_false(contains_arg(out[..], "-soname"));
     t.assert_false(contains_arg(out[..], "libx.so"));
+}
+
+fn test_honggfuzz_args_omit_libfuzzer_flag(t: goosetest::Test&) {
+    let san_cfg = fuzz_wrapper::Config {
+        real_compiler: "/usr/bin/hfuzz-cc",
+        engine: "honggfuzz",
+        fuzz_dir: "/tmp/fuzz",
+        driver: "/tmp/fuzz/fuzz_driver.c",
+        sanitizers: true,
+    };
+    let incoming: const u8[:][4] = ["-O0", "-g", "-c", "shim.c"];
+    var compile_out: const u8[:][>..] = [];
+    t.assert_true(fuzz_wrapper::build_compile_args(compile_out, incoming, san_cfg));
+    t.assert_true(contains_arg(compile_out[..], "-fsanitize=address,undefined"));
+    t.assert_false(contains_arg(compile_out[..], "-fsanitize=fuzzer-no-link,address,undefined"));
+
+    let nosan_cfg = fuzz_wrapper::Config {
+        real_compiler: "/tmp/bin/hfuzz-gcc",
+        engine: "honggfuzz",
+        fuzz_dir: "/tmp/fuzz",
+        driver: "/tmp/fuzz/fuzz_driver.c",
+        sanitizers: false,
+    };
+    let link_in: const u8[:][4] = ["-shared", "a.o", "-o", "f"];
+    var link_out: const u8[:][>..] = [];
+    t.assert_true(fuzz_wrapper::build_link_args(link_out, link_in, nosan_cfg, "-I/tmp/fuzz"));
+    t.assert_false(contains_arg(link_out[..], "-fsanitize=fuzzer"));
+    t.assert_false(contains_arg(link_out[..], "-fsanitize=address,undefined"));
+    t.assert_true(contains_arg(link_out[..], "/tmp/fuzz/fuzz_driver.c"));
 }
 
 fn test_driver_source_has_libfuzzer_hooks(t: goosetest::Test&) {

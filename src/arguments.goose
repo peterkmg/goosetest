@@ -2,6 +2,7 @@
 namespace arguments;
 
 import src.discovery.selection;
+import src.fuzz.engine;
 import src.help;
 
 enum Command {
@@ -25,6 +26,7 @@ enum Pending {
     Target,
     FuzzTime,
     FuzzRuns,
+    FuzzEngine,
     FuzzCc,
     FuzzCorpus,
     FuzzArtifacts
@@ -69,6 +71,8 @@ struct Options {
     fuzz_time_seen: bool = false,
     fuzz_runs: i64 = 0,
     fuzz_runs_seen: bool = false,
+    fuzz_engine: fuzz_engine::Engine = fuzz_engine::Engine.Auto,
+    fuzz_engine_seen: bool = false,
     fuzz_cc: u8[..4096] = [],
     fuzz_cc_seen: bool = false,
     fuzz_corpus: u8[..4096] = [],
@@ -181,6 +185,9 @@ fn consume_fuzz_option(options: Options&, value: u8[:]) -> bool {
     } else if value == "--fuzz-runs" {
         expect_value(options, Pending.FuzzRuns, options.fuzz_runs_seen);
         options.fuzz_runs_seen = true;
+    } else if value == "--fuzz-engine" {
+        expect_value(options, Pending.FuzzEngine, options.fuzz_engine_seen);
+        options.fuzz_engine_seen = true;
     } else if value == "--fuzz-cc" {
         expect_value(options, Pending.FuzzCc, options.fuzz_cc_seen);
         options.fuzz_cc_seen = true;
@@ -228,17 +235,11 @@ fn consume_value(options: Options&, value: u8[:]) {
     options.pending = Pending.None;
     if pending == Pending.Filter {
         consume_filter(options, value);
-        return;
-    }
-    if pending == Pending.Suite {
+    } else if pending == Pending.Suite {
         consume_suite(options, value);
-        return;
-    }
-    if pending == Pending.Target {
+    } else if pending == Pending.Target {
         consume_target(options, value);
-        return;
-    }
-    if pending == Pending.Profile {
+    } else if pending == Pending.Profile {
         if value == "debug" {
             options.profile = Profile.Debug;
         } else if value == "optimized" {
@@ -246,22 +247,22 @@ fn consume_value(options: Options&, value: u8[:]) {
         } else {
             options.error = "--profile must be debug or optimized";
         }
-        return;
-    }
-    if pending == Pending.CacheRoot {
+    } else if pending == Pending.CacheRoot {
         consume_cache_root(options, value);
-        return;
-    }
-    if pending == Pending.CompileTimeout || pending == Pending.RunTimeout
+    } else if pending == Pending.CompileTimeout || pending == Pending.RunTimeout
         || pending == Pending.FuzzTime {
             consume_timeout(options, pending, value);
-            return;
-    }
-    if pending == Pending.FuzzRuns {
+    } else if pending == Pending.FuzzRuns {
         consume_fuzz_runs(options, value);
-        return;
+    } else if pending == Pending.FuzzEngine {
+        if fuzz_engine::valid_engine_name(value) {
+            options.fuzz_engine = fuzz_engine::parse_engine(value);
+        } else {
+            options.error = "--fuzz-engine must be auto, libfuzzer or honggfuzz";
+        }
+    } else {
+        consume_path_value(options, pending, value);
     }
-    consume_path_value(options, pending, value);
 }
 
 fn consume_fuzz_runs(options: Options&, value: u8[:]) {
@@ -473,8 +474,8 @@ fn finish_command_checks(options: Options&) {
     } else if options.command != Command.Test && options.profile_seen {
         options.error = "--profile requires test";
     } else if options.command != Command.Fuzz && (options.fuzz_time_seen || options.fuzz_runs_seen
-        || options.fuzz_cc_seen || options.fuzz_corpus_seen || options.fuzz_artifacts_seen
-        || options.no_sanitizers) {
+        || options.fuzz_engine_seen || options.fuzz_cc_seen || options.fuzz_corpus_seen
+        || options.fuzz_artifacts_seen || options.no_sanitizers) {
             options.error = "fuzz options require fuzz";
     } else if options.command != Command.Test
         && (options.coverage_output_seen || options.no_coverage_seen || options.coverage_strict_seen) {

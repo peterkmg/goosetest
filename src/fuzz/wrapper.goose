@@ -1,4 +1,4 @@
-// Compiler wrapper intercepts goose build --shared to produce a libFuzzer executable.
+// Compiler wrapper intercepts goose build --shared to produce a libFuzzer or honggfuzz binary.
 namespace fuzz_wrapper;
 
 import os;
@@ -9,6 +9,7 @@ import src.platform.coverage_io;
 
 struct Config {
     real_compiler: const u8[:] = "",
+    engine: const u8[:] = "libfuzzer",
     fuzz_dir: const u8[:] = "",
     driver: const u8[:] = "",
     sanitizers: bool = true,
@@ -23,7 +24,13 @@ fn is_install_name_flag(arg: const u8[:]) -> bool {
     return arg.len >= 18 && arg[..18] == "-Wl,-install_name,";
 }
 
-fn sanitize_flag(compile_only: bool, sanitizers: bool) -> const u8[:] {
+fn sanitize_flag(engine: const u8[:], compile_only: bool, sanitizers: bool) -> const u8[:] {
+    if engine == "honggfuzz" {
+        if sanitizers {
+            return "-fsanitize=address,undefined";
+        }
+        return "";
+    }
     if compile_only {
         if sanitizers {
             return "-fsanitize=fuzzer-no-link,address,undefined";
@@ -50,7 +57,10 @@ fn build_compile_args(out: const u8[:][>..]&, args: const u8[:][:], config: Conf
     out.push("-O1");
     out.push("-g");
     out.push("-fno-omit-frame-pointer");
-    out.push(sanitize_flag(true, config.sanitizers));
+    let san = sanitize_flag(config.engine, true, config.sanitizers);
+    if san.len > 0 {
+        out.push(san);
+    }
     return true;
 }
 
@@ -64,7 +74,10 @@ fn build_link_args(
     out.push("-O1");
     out.push("-g");
     out.push("-fno-omit-frame-pointer");
-    out.push(sanitize_flag(false, config.sanitizers));
+    let san = sanitize_flag(config.engine, false, config.sanitizers);
+    if san.len > 0 {
+        out.push(san);
+    }
     out.push(include_flag);
     out.push(config.driver);
     var index: i64 = 0;
@@ -145,6 +158,10 @@ fn run() -> i32 {
 fn run_instrumented(
     real: const u8[:], compiler_args: const u8[:][:], invocation: coverage_wrapper::Invocation
 ) -> i32 {
+    var engine: u8[>..] = [];
+    if !env("GOOSETEST_FUZZ_ENGINE", engine) || engine.len == 0 {
+        engine.append("libfuzzer");
+    }
     var san_text: u8[>..] = [];
     let sanitizers = !(env("GOOSETEST_FUZZ_SANITIZERS", san_text) && san_text == "0");
     var fuzz_dir: u8[>..] = [];
@@ -161,6 +178,7 @@ fn run_instrumented(
     }
     let config = Config {
         real_compiler: real,
+        engine: engine[..],
         fuzz_dir: fuzz_dir[..],
         driver: driver[..],
         sanitizers: sanitizers,

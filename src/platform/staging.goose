@@ -72,3 +72,10 @@ extern fn ensure_dir_native(path: const u8[:]) -> i32 = "gt_stage_ensure_dir";
 fn ensure_dir(path: const u8[:]) -> i32 {
     return ensure_dir_native(path);
 }
+
+// Create or replace a symlink at link_path pointing to target (both absolute).
+extern fn ensure_symlink_native(target: const u8[:], link_path: const u8[:]) -> i32 = "gt_stage_symlink";
+
+fn ensure_symlink(target: const u8[:], link_path: const u8[:]) -> i32 {
+    return ensure_symlink_native(target, link_path);
+}
