@@ -37,6 +37,7 @@ fn scan(inventory: Inventory&, project: u8[:]) {
     scan_root(inventory, fd, "src", RootKind.Source, 0);
     scan_root(inventory, fd, "test", RootKind.Unit, 0);
     scan_root(inventory, fd, "integration", RootKind.Integration, -1);
+    scan_root(inventory, fd, "fuzz", RootKind.Fuzz, -1);
     let closed = filesystem::close_project(fd);
     if closed < 0 {
         fail(inventory, Error.CloseProject, project, -(closed as i64));
@@ -141,6 +142,8 @@ fn scan_configured_target(
         let root = configuration.roots[index];
         let kind = if root.kind == config::TestKind.Unit {
             RootKind.Unit
+        } else if root.kind == config::TestKind.Fuzz {
+            RootKind.Fuzz
         } else {
             RootKind.Integration
         };
@@ -298,7 +301,7 @@ fn scan_root(inventory: Inventory&, fd: i32, name: u8[:], kind: RootKind, pair: 
     }
     let entry = filesystem::kind(fd, name);
     if filesystem::missing(entry) != 0 {
-        if kind != RootKind.Integration {
+        if kind != RootKind.Integration && kind != RootKind.Fuzz {
             fail(inventory, Error.MissingRoot, name, -(entry as i64));
         }
         return;
@@ -387,12 +390,12 @@ fn visit(inventory: Inventory&, stack: DirectoryFrame[>..<]&, name: u8[:], entry
         return;
     }
     let root_kind = inventory.roots[frame.root].kind;
-    if inventory.configured && entry == filesystem::FILE && root_kind != RootKind.Source && !test_filename(name) {
+    let admitted = root_kind == RootKind.Source || suite_filename(name, root_kind);
+    if inventory.configured && entry == filesystem::FILE && !admitted {
         return;
     }
-    if inventory.configured && entry == filesystem::SYMLINK
-        && root_kind != RootKind.Source && !test_filename(name) && !goose_file(name) {
-            return;
+    if inventory.configured && entry == filesystem::SYMLINK && !admitted && !goose_file(name) {
+        return;
     }
     if entry == filesystem::SYMLINK {
         fail(inventory, Error.Symlink, path);
@@ -411,12 +414,13 @@ fn visit(inventory: Inventory&, stack: DirectoryFrame[>..<]&, name: u8[:], entry
             root: frame.root,
             target: frame.target,
         });
-    } else if goose_file(name) && (root_kind == RootKind.Source || !inventory.configured || test_filename(name)) {
-        if !import_segment(name[..name.len - 6]) {
-            fail(inventory, Error.InvalidImport, path);
-            return;
-        }
-        read_source(inventory, parent, name, stored, root_kind, frame.root);
+    } else if goose_file(name) && (root_kind == RootKind.Source || !inventory.configured
+        || suite_filename(name, root_kind)) {
+            if !import_segment(name[..name.len - 6]) {
+                fail(inventory, Error.InvalidImport, path);
+                return;
+            }
+            read_source(inventory, parent, name, stored, root_kind, frame.root);
     }
 }
 

@@ -20,6 +20,7 @@ import src.discovery.selection;
 import src.execution.command;
 import src.execution.pipeline;
 import src.execution.targets;
+import src.fuzz.runner;
 import src.platform.filesystem;
 import src.platform.staging;
 
@@ -39,15 +40,10 @@ struct RenderInput {
 fn run(options: arguments::Options&) -> i32 {
     if options.error.len > 0 {
         write_stderr(str("ERROR: ", options.error, "\n", arguments::help_text()));
-        // A usage error after the test command is recognized is still a run that ends before
-        // any target, so it must not leave a previous successful report looking current. An
-        // error that occurs before the command token leaves the report untouched: the run
-        // cannot be attributed to test. A malformed --project value is also not attributable
-        // to a directory, so it never writes a report under an unrelated cwd.
-        if options.command == arguments::Command.Test
-            && (!options.project_seen || options.project.len > 0) {
-                arguments::report_defaults(options);
-                abandon_run(options, false);
+        // A usage error after the test command must not leave a previous report looking current.
+        if options.command == arguments::Command.Test && (!options.project_seen || options.project.len > 0) {
+            arguments::report_defaults(options);
+            abandon_run(options, false);
         }
         return 2;
     }
@@ -77,12 +73,7 @@ fn run(options: arguments::Options&) -> i32 {
     return run_project(options, configuration);
 }
 
-// The C compiler inherits SOURCE_DATE_EPOCH and rejects anything outside its own range, so
-// an invalid value would fail the build before the report could fall back. Presence and
-// emptiness are separate: POSIX getenv returns an empty string for a set-but-empty variable,
-// and the compiler inherits that empty value, so only an unset variable is acceptable.
-// Validation happens once, as a usage error, so the diagnostic names the variable instead of
-// a compiler error. Other commands never build and never consult the variable.
+// Keep SOURCE_DATE_EPOCH validated once before compilation.
 fn valid_epoch() -> bool {
     var raw: u8[>..] = [];
     if !env("SOURCE_DATE_EPOCH", raw) {
@@ -160,6 +151,9 @@ fn run_selected(
     }
     if options.command == arguments::Command.Test {
         return execute_targets(options, configuration, inventory, selected, match_counts, executable_counts);
+    }
+    if options.command == arguments::Command.Fuzz {
+        return fuzz::run_locked(options, configuration, inventory, selected);
     }
     var status: i32 = 0;
     for target_index in selected {
@@ -389,17 +383,26 @@ fn preflight_target(
     if options.command == arguments::Command.CheckMirror {
         return 0;
     }
-    let count = selection::count(manifest, arguments::selection_options(options));
-    executable = executable_count(manifest, arguments::selection_options(options));
-    if options.command == arguments::Command.Test && count > 0 {
-        if !valid_build_input(options, configuration, target_index) {
-            incomplete();
-            return -1;
+    let selection_opts = if options.command == arguments::Command.Fuzz {
+        selection::Options {
+            filter: options.filter,
+            suite: selection::Suite.Fuzz,
         }
-        if !command::preflight(options, configuration, target_index, target) {
-            incomplete();
-            return -1;
-        }
+    } else {
+        arguments::selection_options(options)
+    };
+    let count = selection::count(manifest, selection_opts);
+    executable = executable_count(manifest, selection_opts);
+    if (options.command == arguments::Command.Test || options.command == arguments::Command.Fuzz)
+        && count > 0 {
+            if !valid_build_input(options, configuration, target_index) {
+                incomplete();
+                return -1;
+            }
+            if !command::preflight(options, configuration, target_index, target) {
+                incomplete();
+                return -1;
+            }
     }
     return count;
 }

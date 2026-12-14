@@ -328,6 +328,15 @@ int32_t gt_stage_workspace(gt_stage_slice project_slice, gt_stage_slice base_sli
     return lock;
 }
 
+int32_t gt_stage_ensure_dir(gt_stage_slice path_slice) {
+    char path[GT_WORKSPACE_PATH];
+    int error = gt_stage_path(path_slice, path, sizeof path, 0);
+    if (error) return -error;
+    if (path[0] != '/') return -EINVAL;
+    error = ensure_base(path);
+    return error ? -error : 0;
+}
+
 int32_t gt_stage_prepare_dirs(gt_stage_slice workspace_slice, gt_stage_slice target_slice,
     gt_stage_slice profile_slice, int32_t coverage) {
     char workspace[GT_WORKSPACE_PATH], target[NAME_MAX + 1], profile[64];

@@ -38,7 +38,8 @@ struct Span {
 
 enum TestKind {
     Unit,
-    Integration
+    Integration,
+    Fuzz
 }
 
 enum MirrorPolicy {

@@ -54,12 +54,26 @@ fn emit_case_body(out: u8[>..]&, manifest: discovery::Manifest&, index: i64, sel
     if !entry.disabled {
         emit_fail_fast(out);
     }
-    if entry.uses_fixture {
+    if entry.is_fuzz {
+        emit_fuzz_case(out, namespace_name, function_name, entry.uses_context);
+    } else if entry.uses_fixture {
         emit_fixture(out, namespace_name, function_name, suite);
     } else {
         format(out, "    goosetest::execute_case(t, identity) {\n        ", namespace_name, "::",
             function_name, "(t);\n    }\n}\n\n");
     }
+}
+
+fn emit_fuzz_case(out: u8[>..]&, namespace_name: u8[:], function_name: u8[:], uses_context: bool) {
+    out.append("    goosetest::execute_case(t, identity) {\n");
+    format(out, "        gt_fuzz_replay(\"testdata/fuzz/", literal(namespace_name), "/",
+        literal(function_name), "\") {\n");
+    if uses_context {
+        format(out, "            seed => ", namespace_name, "::", function_name, "(t, seed)\n");
+    } else {
+        format(out, "            seed => ", namespace_name, "::", function_name, "(seed)\n");
+    }
+    out.append("        };\n    }\n}\n\n");
 }
 
 fn emit_fail_fast(out: u8[>..]&) {

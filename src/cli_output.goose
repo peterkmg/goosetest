@@ -32,7 +32,9 @@ fn escaped(value: u8[:]) -> u8[>..] {
 fn case_line(manifest: discovery::Manifest&, entry: discovery::Case) -> u8[>..] {
     let suite = manifest.suites[entry.suite_index];
     var kind: const u8[:] = "unit";
-    if suite.kind == discovery::RootKind.Integration {
+    if entry.is_fuzz || suite.kind == discovery::RootKind.Fuzz {
+        kind = "fuzz";
+    } else if suite.kind == discovery::RootKind.Integration {
         kind = "integration";
     }
     return str(kind, "  ", discovery::manifest_text(manifest, entry.identity), "  (",

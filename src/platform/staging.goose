@@ -65,3 +65,10 @@ extern fn contended_native(error: i32) -> i32 = "gt_stage_contended";
 fn contended(error: i32) -> bool {
     return contended_native(error) != 0;
 }
+
+// Create an absolute directory path and any missing parent components.
+extern fn ensure_dir_native(path: const u8[:]) -> i32 = "gt_stage_ensure_dir";
+
+fn ensure_dir(path: const u8[:]) -> i32 {
+    return ensure_dir_native(path);
+}

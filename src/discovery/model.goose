@@ -16,7 +16,8 @@ struct Span {
 enum RootKind {
     Source,
     Unit,
-    Integration
+    Integration,
+    Fuzz
 }
 struct SourceFile {
     path: Span,
@@ -144,6 +145,7 @@ enum SyntaxIssue {
     ParameterList,
     FunctionModifiers,
     TestSignature,
+    FuzzSignature,
     HookSignature,
     DuplicateHook,
     MissingNamespace,

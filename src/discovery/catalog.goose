@@ -25,7 +25,7 @@ fn discover(manifest: Manifest&, inventory: Inventory&, target_index: i64 = -1) 
         }
         let path = path_text(inventory, file.path);
         if file.kind != RootKind.Source {
-            if !test_filename(path) {
+            if !suite_filename(path, file.kind) {
                 syntax_fail(manifest, path, SourceLocation {}, SyntaxIssue.BadTestFilename);
                 return;
             }

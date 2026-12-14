@@ -91,7 +91,7 @@ fn audit_mirrors(audit: MirrorAudit&, inventory: Inventory&, target_index: i64 =
             if !inventory.configured || file.pair >= 0 {
                 sources.push(index);
             }
-        } else if !test_filename(path_text(inventory, file.path)) {
+        } else if !suite_filename(path_text(inventory, file.path), file.kind) {
             if !inventory.configured {
                 audit.records.push(MirrorRecord {
                     kind: MirrorKind.BadTestName,
@@ -104,7 +104,7 @@ fn audit_mirrors(audit: MirrorAudit&, inventory: Inventory&, target_index: i64 =
             if !inventory.configured || file.pair >= 0 {
                 tests.push(index);
             }
-        } else {
+        } else if file.kind == RootKind.Integration {
             audit.integration_files += 1;
         }
     }

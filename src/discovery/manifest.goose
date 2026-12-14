@@ -34,6 +34,8 @@ struct Case {
     identity: Span,
     location: SourceLocation,
     uses_fixture: bool,
+    is_fuzz: bool = false,
+    uses_context: bool = true,
     has_display: bool = false,
     display_name: Span = Span {},
     disabled: bool = false,

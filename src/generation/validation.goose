@@ -48,7 +48,7 @@ fn reserved_namespace(name: u8[:]) -> bool {
 }
 
 fn valid_path(path: u8[:], kind: discovery::RootKind, configured: bool = false) -> bool {
-    if path.len > 100 || !discovery::test_filename(path) {
+    if path.len > 100 || !discovery::suite_filename(path, kind) {
         return false;
     }
     if !configured && kind == discovery::RootKind.Unit {
@@ -57,6 +57,10 @@ fn valid_path(path: u8[:], kind: discovery::RootKind, configured: bool = false) 
         }
     } else if !configured && kind == discovery::RootKind.Integration {
         if path.len < 12 || path[..12] != "integration/" {
+            return false;
+        }
+    } else if !configured && kind == discovery::RootKind.Fuzz {
+        if path.len < 5 || path[..5] != "fuzz/" {
             return false;
         }
     } else if kind == discovery::RootKind.Source {

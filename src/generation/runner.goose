@@ -46,6 +46,10 @@ fn generate(output: Output&, manifest: discovery::Manifest&, audit: discovery::M
         if output.error.len > 0 {
             return;
         }
+        emit_fuzz_replay_helper(output, manifest);
+        if output.error.len > 0 {
+            return;
+        }
         emit_completion(output);
         if output.error.len > 0 {
             return;
@@ -168,6 +172,44 @@ fn emit_cases(output: Output&, manifest: discovery::Manifest&, options: selectio
             }
         }
     }
+}
+
+fn has_fuzz_cases(manifest: discovery::Manifest&) -> bool {
+    for entry in manifest.cases {
+        if entry.is_fuzz {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn emit_fuzz_replay_helper(output: Output&, manifest: discovery::Manifest&) {
+    if !has_fuzz_cases(manifest) {
+        return;
+    }
+    var out: u8[>..] = [];
+    out.append("fn gt_bytes_less(left: const u8[:], right: const u8[:]) -> bool {\n");
+    out.append("    let limit = if left.len < right.len { left.len } else { right.len };\n");
+    out.append("    for i in 0..limit {\n");
+    out.append("        if left[i] != right[i] {\n            return left[i] < right[i];\n        }\n");
+    out.append("    }\n    return left.len < right.len;\n}\n\n");
+    out.append("fn gt_fuzz_replay<F>(seed_dir: const u8[:]) {\n");
+    out.append("    F(\"\"[..0]);\n");
+    out.append("    var listing: u8[>..] = [];\n");
+    out.append("    if !list_dir(seed_dir, listing) {\n        return;\n    }\n");
+    out.append("    var names: const u8[:][>..] = [];\n");
+    out.append("    var start: i64 = 0;\n");
+    out.append("    for byte, index in listing {\n");
+    out.append("        if byte == '\\n' {\n");
+    out.append("            if index > start {\n                names.push(listing[start..index]);\n            }\n");
+    out.append("            start = index + 1;\n        }\n    }\n");
+    out.append("    sort(names) { a, b => gt_bytes_less(a, b) };\n");
+    out.append("    for name in names {\n");
+    out.append("        let path = str(seed_dir, \"/\", name);\n");
+    out.append("        var bytes: u8[>..] = [];\n");
+    out.append("        if read_file(path, bytes) {\n            F(bytes[..]);\n        }\n");
+    out.append("    }\n}\n\n");
+    append_source(output, out);
 }
 
 fn emit_completion(output: Output&) {

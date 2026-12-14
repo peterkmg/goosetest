@@ -230,7 +230,8 @@ fn parse_function(parser: Parser&) {
     }
     let spelling = token_text(parser.source, name);
     let is_test = test_name(spelling);
-    if !is_test && !hook_name(spelling) {
+    let is_fuzz = fuzz_name(spelling);
+    if !is_test && !is_fuzz && !hook_name(spelling) {
         if has_metadata(parser.metadata) {
             parse_error(parser, SyntaxIssue.OrphanAnnotation);
             return;
@@ -254,7 +255,11 @@ fn parse_function(parser: Parser&) {
         parse_error(parser, SyntaxIssue.TestSignature);
         return;
     }
-    if !is_test && !hook_signature(spelling, signature) {
+    if is_fuzz && !fuzz_signature(signature) {
+        parse_error(parser, SyntaxIssue.FuzzSignature);
+        return;
+    }
+    if !is_test && !is_fuzz && !hook_signature(spelling, signature) {
         parse_error(parser, SyntaxIssue.HookSignature);
         return;
     }
@@ -263,13 +268,18 @@ fn parse_function(parser: Parser&) {
         return;
     }
     if is_test {
-        append_case(parser, spelling, location, signature.count == 2);
+        append_case(parser, spelling, location, signature.count == 2, false, true);
+    } else if is_fuzz {
+        append_case(parser, spelling, location, false, true, signature.count == 2);
     } else {
         append_hook(parser, spelling, location, signature);
     }
 }
 
-fn append_case(parser: Parser&, name: u8[:], location: SourceLocation, fixture: bool) {
+fn append_case(
+    parser: Parser&, name: u8[:], location: SourceLocation, fixture: bool, fuzz: bool,
+    uses_context: bool
+) {
     let manifest .= parser.manifest;
     let suite .= manifest.suites[parser.suite_index];
     if !suite.has_namespace {
@@ -298,6 +308,8 @@ fn append_case(parser: Parser&, name: u8[:], location: SourceLocation, fixture: 
         identity: stored_id,
         location: location,
         uses_fixture: fixture,
+        is_fuzz: fuzz,
+        uses_context: uses_context,
         has_display: parser.metadata.has_display,
         display_name: parser.metadata.display_name,
         disabled: parser.metadata.disabled,

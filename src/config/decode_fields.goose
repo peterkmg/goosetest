@@ -316,8 +316,10 @@ fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
         root_kind = TestKind.Unit;
     } else if kind_text == "integration" {
         root_kind = TestKind.Integration;
+    } else if kind_text == "fuzz" {
+        root_kind = TestKind.Fuzz;
     } else {
-        configuration.error = "test kind must be unit or integration";
+        configuration.error = "test kind must be unit, integration or fuzz";
         configuration.field = "targets.tests.kind";
         return false;
     }
