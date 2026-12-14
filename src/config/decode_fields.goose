@@ -291,7 +291,7 @@ fn has_pair_for_root(configuration: Configuration&, root: TestRoot, pair_start: 
 
 fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i64, target: i64) -> bool {
     if tokens[object].kind != JsonKind.Object || has_unknown(configuration, tokens, object, AllowedFields {
-        a: "path", b: "kind", c: "", d: "", e: ""
+        a: "path", b: "kind", c: "seeds", d: "", e: ""
     }) {
         configuration.error = "invalid test root object";
         configuration.field = "targets.tests";
@@ -299,6 +299,7 @@ fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
     }
     let path = member(tokens, configuration.text, object, "path");
     let kind = member(tokens, configuration.text, object, "kind");
+    let seeds = member(tokens, configuration.text, object, "seeds");
     if path < 0 || kind < 0 || tokens[path].kind != JsonKind.String || tokens[kind].kind != JsonKind.String {
         configuration.error = "test root requires path and kind strings";
         configuration.field = "targets.tests";
@@ -323,10 +324,26 @@ fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
         configuration.field = "targets.tests.kind";
         return false;
     }
+    var seeds_span = absent_span();
+    if seeds >= 0 {
+        if root_kind != TestKind.Fuzz {
+            configuration.error = "seeds is only valid for fuzz test roots";
+            configuration.field = "targets.tests.seeds";
+            return false;
+        }
+        if tokens[seeds].kind != JsonKind.String
+            || !valid_path(token_text(configuration, tokens[seeds]), false, false) {
+            configuration.error = "invalid fuzz seeds path";
+            configuration.field = "targets.tests.seeds";
+            return false;
+        }
+        seeds_span = tokens[seeds].text;
+    }
     configuration.roots.push(TestRoot {
         path: tokens[path].text,
         kind: root_kind,
-        target: target
+        target: target,
+        seeds: seeds_span,
     });
     return true;
 }

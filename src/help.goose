@@ -36,7 +36,7 @@ Timeouts accept integers 1 through 86400; termination grace is 1 second.
 --no-sanitizers                Fuzz only: disable ASan/UBSan instrumentation.
 Coverage is on by default for test; failures warn unless --coverage-strict.
 Coverage builds use a separate compiler cache partition; toggling --no-coverage may rebuild.
-Fuzz builds use a separate compiler cache partition and replay testdata/fuzz/<ns>/<fn> seeds.
+Fuzz builds use a separate compiler cache partition and replay <seeds>/<ns>/<fn> (default testdata/fuzz).
 Filter text is at most 4096 bytes; an explicit empty filter matches all IDs.
 --help        Show help; other arguments must still be valid. No project is scanned.
 

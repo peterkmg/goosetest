@@ -173,11 +173,13 @@ fn build_fuzzer(
     return status;
 }
 
-fn seed_dir_for(manifest: discovery::Manifest&, case_index: i64) -> u8[>..] {
-    let entry = manifest.cases[case_index];
-    let suite = manifest.suites[entry.suite_index];
-    return str("testdata/fuzz/", discovery::manifest_text(manifest, suite.namespace_name),
-        "/", discovery::manifest_text(manifest, entry.name));
+fn seed_dir_for(job: CaseTarget) -> u8[>..] {
+    let entry = job.manifest.cases[job.case_index];
+    let suite = job.manifest.suites[entry.suite_index];
+    let suite_path = discovery::manifest_text(job.manifest, suite.path);
+    let base = config::fuzz_seeds_for_suite(job.configuration, job.target_index, suite_path);
+    return str(base, "/", discovery::manifest_text(job.manifest, suite.namespace_name),
+        "/", discovery::manifest_text(job.manifest, entry.name));
 }
 
 fn run_libfuzzer_binary(
@@ -217,11 +219,11 @@ fn run_libfuzzer_binary(
 }
 
 fn execute_fuzzer(
-    options: arguments::Options&, resolved: fuzz_engine::Plan&, manifest: discovery::Manifest&,
-    case_index: i64, binary: const u8[:], dirs: Directories
+    options: arguments::Options&, resolved: fuzz_engine::Plan&, job: CaseTarget,
+    binary: const u8[:], dirs: Directories
 ) -> i32 {
-    let identity = discovery::manifest_text(manifest, manifest.cases[case_index].identity);
-    let seed_dir = seed_dir_for(manifest, case_index);
+    let identity = discovery::manifest_text(job.manifest, job.manifest.cases[job.case_index].identity);
+    let seed_dir = seed_dir_for(job);
     write_stdout(str("FUZZ ", identity, ": starting (", fuzz_engine::engine_name(resolved.engine),
         ", ", fuzz_engine::family_name(resolved.family), ")\n"));
     if resolved.engine == fuzz_engine::Engine.Honggfuzz {
@@ -380,7 +382,7 @@ fn stage_and_run_case(
     if build_status != 0 {
         return build_status;
     }
-    return execute_fuzzer(options, resolved, job.manifest, job.case_index, binary[..], dirs);
+    return execute_fuzzer(options, resolved, job, binary[..], dirs);
 }
 
 fn run_target(

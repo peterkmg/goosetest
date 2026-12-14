@@ -50,7 +50,11 @@ enum MirrorPolicy {
 struct TestRoot {
     path: Span,
     kind: TestKind,
-    target: i64
+    target: i64,
+    seeds: Span = Span {
+        offset: -1,
+        length: 0
+    },
 }
 
 struct Exclusion {
@@ -160,6 +164,43 @@ fn target_setup(configuration: Configuration&, target: Target) -> const u8[:] {
 
 fn target_teardown(configuration: Configuration&, target: Target) -> const u8[:] {
     return optional_text(configuration, target.teardown);
+}
+
+fn root_seeds(configuration: Configuration&, root: TestRoot) -> const u8[:] {
+    let custom = optional_text(configuration, root.seeds);
+    if custom.len > 0 {
+        return custom;
+    }
+    return "testdata/fuzz";
+}
+
+fn suite_under_root(suite_path: const u8[:], root_path: const u8[:]) -> bool {
+    return suite_path.len > root_path.len && suite_path[..root_path.len] == root_path
+        && suite_path[root_path.len] == '/';
+}
+
+fn fuzz_seeds_for_suite(
+    configuration: Configuration&, target_index: i64, suite_path: const u8[:]
+) -> const u8[:] {
+    if !configuration.configured || target_index < 0 {
+        return "testdata/fuzz";
+    }
+    var best_len: i64 = -1;
+    var best_index: i64 = -1;
+    for root, index in configuration.roots {
+        if root.target != target_index || root.kind != TestKind.Fuzz {
+            continue;
+        }
+        let root_path = text_value(configuration, root.path);
+        if suite_under_root(suite_path, root_path) && root_path.len > best_len {
+            best_len = root_path.len;
+            best_index = index;
+        }
+    }
+    if best_index >= 0 {
+        return root_seeds(configuration, configuration.roots[best_index]);
+    }
+    return "testdata/fuzz";
 }
 
 // Top-level packages are decoded before any target, so they form the leading run.

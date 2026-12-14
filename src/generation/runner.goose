@@ -38,7 +38,7 @@ fn generate(output: Output&, manifest: discovery::Manifest&, audit: discovery::M
         if output.error.len > 0 {
             return;
         }
-        emit_cases(output, manifest, options);
+        emit_cases(output, manifest, spec, options);
         if output.error.len > 0 {
             return;
         }
@@ -155,7 +155,9 @@ fn test_import(manifest: discovery::Manifest&, suite_index: i64) -> u8[>..] {
 }
 
 // Each suite range is scanned once for executability and once for emission.
-fn emit_cases(output: Output&, manifest: discovery::Manifest&, options: selection::Options) {
+fn emit_cases(
+    output: Output&, manifest: discovery::Manifest&, spec: RootSpec, options: selection::Options
+) {
     for suite in manifest.suites {
         var executable = false;
         let end = suite.first_case + suite.case_count;
@@ -164,9 +166,10 @@ fn emit_cases(output: Output&, manifest: discovery::Manifest&, options: selectio
                 executable = true;
             }
         }
+        let seed_base = seed_base_for(spec, discovery::manifest_text(manifest, suite.path));
         for index in suite.first_case..end {
             let selected = selection::matches(manifest, manifest.cases[index], options);
-            emit_case(output, manifest, index, executable, selected);
+            emit_case(output, manifest, index, executable, selected, seed_base);
             if output.error.len > 0 {
                 return;
             }
