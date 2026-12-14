@@ -214,10 +214,10 @@ fn effective_packages(configuration: Configuration&, target_index: i64, out: Pac
             -1
         };
         out.push(if override >= 0 {
-                configuration.packages[override]
-            } else {
-                base
-            });
+            configuration.packages[override]
+        } else {
+            base
+        });
     }
     if target_index < 0 {
         return;
@@ -228,7 +228,7 @@ fn effective_packages(configuration: Configuration&, target_index: i64, out: Pac
         for top_index in 0..top {
             if text_value(configuration, configuration.packages[top_index].name)
                 == text_value(configuration, configuration.packages[index].name) {
-                shadowed = true;
+                    shadowed = true;
             }
         }
         if !shadowed {

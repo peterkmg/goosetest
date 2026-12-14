@@ -79,10 +79,10 @@ fn decode_exclusions(configuration: Configuration&, tokens: JsonToken[>..]&, exc
             return false;
         }
         configuration.exclusions.push(Exclusion {
-                path: tokens[item].text,
-                directory: directory,
-                target: target
-            });
+            path: tokens[item].text,
+            directory: directory,
+            target: target
+        });
         item = tokens[item].end;
     }
     return true;
@@ -130,10 +130,10 @@ fn decode_packages(configuration: Configuration&, tokens: JsonToken[>..]&, packa
             return false;
         }
         configuration.packages.push(Package {
-                name: tokens[index].text,
-                source: tokens[source].text,
-                target: target
-            });
+            name: tokens[index].text,
+            source: tokens[source].text,
+            target: target
+        });
         index = tokens[source].end;
     }
     return true;
@@ -181,13 +181,13 @@ fn parse_mirror_header(configuration: Configuration&, tokens: JsonToken[>..]&, m
     if policy_token < 0 || pair_token < 0
         || tokens[policy_token].kind != JsonKind.String
         || tokens[pair_token].kind != JsonKind.Array {
-        configuration.error = "mirror requires policy and pairs";
-        configuration.field = "targets.mirror";
-        return MirrorHeader {
-            pair_token: -1,
-            policy: MirrorPolicy.Off,
-            error: true
-        };
+            configuration.error = "mirror requires policy and pairs";
+            configuration.field = "targets.mirror";
+            return MirrorHeader {
+                pair_token: -1,
+                policy: MirrorPolicy.Off,
+                error: true
+            };
     }
     let value = token_text(configuration, tokens[policy_token]);
     if value == "off" {
@@ -291,8 +291,8 @@ fn has_pair_for_root(configuration: Configuration&, root: TestRoot, pair_start: 
 
 fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i64, target: i64) -> bool {
     if tokens[object].kind != JsonKind.Object || has_unknown(configuration, tokens, object, AllowedFields {
-            a: "path", b: "kind", c: "", d: "", e: ""
-        }) {
+        a: "path", b: "kind", c: "", d: "", e: ""
+    }) {
         configuration.error = "invalid test root object";
         configuration.field = "targets.tests";
         return false;
@@ -322,17 +322,17 @@ fn decode_root(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
         return false;
     }
     configuration.roots.push(TestRoot {
-            path: tokens[path].text,
-            kind: root_kind,
-            target: target
-        });
+        path: tokens[path].text,
+        kind: root_kind,
+        target: target
+    });
     return true;
 }
 
 fn decode_pair(configuration: Configuration&, tokens: JsonToken[>..]&, object: i64, target: i64) -> bool {
     if tokens[object].kind != JsonKind.Object || has_unknown(configuration, tokens, object, AllowedFields {
-            a: "source", b: "tests", c: "", d: "", e: ""
-        }) {
+        a: "source", b: "tests", c: "", d: "", e: ""
+    }) {
         configuration.error = "invalid mirror pair object";
         configuration.field = "targets.mirror.pairs";
         return false;
@@ -354,8 +354,8 @@ fn decode_pair(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
     var unit_root = false;
     for root in configuration.roots {
         if root.target == target && root.kind == TestKind.Unit && equal(token_text(configuration, JsonToken {
-                kind: JsonKind.String, text: root.path, end: 0
-            }), token_text(configuration, tokens[tests])) {
+            kind: JsonKind.String, text: root.path, end: 0
+        }), token_text(configuration, tokens[tests])) {
             unit_root = true;
         }
     }
@@ -365,10 +365,10 @@ fn decode_pair(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
         return false;
     }
     configuration.pairs.push(MirrorPair {
-            source: tokens[source].text,
-            tests: tokens[tests].text,
-            target: target
-        });
+        source: tokens[source].text,
+        tests: tokens[tests].text,
+        target: target
+    });
     return true;
 }
 
@@ -403,7 +403,7 @@ fn has_unknown(configuration: Configuration&, tokens: JsonToken[>..]&, object: i
             || (allowed.f.len > 0 && equal(value, allowed.f))
             || (allowed.g.len > 0 && equal(value, allowed.g))
             || (allowed.h.len > 0 && equal(value, allowed.h)) {
-            known = true;
+                known = true;
         }
         if !known {
             // The key itself is the clearest diagnostic; callers that need a path prefix

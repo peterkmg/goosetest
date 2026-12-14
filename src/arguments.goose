@@ -392,13 +392,13 @@ fn finish(options: Options&) {
         && (options.compiler_seen || options.profile_seen || options.cache_root_seen || options.offline
         || options.compile_timeout_seen || options.run_timeout_seen || options.fail_fast
         || options.keep_generated) {
-        options.error = "compiler, profile, cache-root, offline, timeout, fail-fast and keep-generated require test";
-        return;
+            options.error = "compiler, profile, cache-root, offline, timeout, fail-fast and keep-generated require test";
+            return;
     }
     if options.command != Command.Test
         && (options.coverage_output_seen || options.no_coverage_seen || options.coverage_strict_seen) {
-        options.error = "coverage options require test";
-        return;
+            options.error = "coverage options require test";
+            return;
     }
     if options.no_coverage_seen && (options.coverage_output_seen || options.coverage_strict_seen) {
         options.error = "--no-coverage conflicts with --coverage-output and --coverage-strict";
@@ -410,8 +410,8 @@ fn finish(options: Options&) {
     }
     if options.command != Command.List && options.command != Command.Test
         && (options.filter_seen || options.suite_seen) {
-        options.error = "filter and suite options require list or test";
-        return;
+            options.error = "filter and suite options require list or test";
+            return;
     }
     if !options.compiler_seen {
         options.compiler.append("goose");

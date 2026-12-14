@@ -16,10 +16,10 @@ extern fn prepare_dirs_native(workspace: const u8[:], target: const u8[:], profi
 
 fn prepare_dirs(workspace: const u8[:], target: const u8[:], profile: const u8[:], coverage: bool) -> i32 {
     return prepare_dirs_native(workspace, target, profile, if coverage {
-            1
-        } else {
-            0
-        });
+        1
+    } else {
+        0
+    });
 }
 
 // Atomically replace a sentinel-owned ephemeral root file in the project directory.

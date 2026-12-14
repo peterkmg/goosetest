@@ -102,8 +102,7 @@ struct SourceLocation {
 }
 struct ScanError {
     issue: SyntaxIssue = SyntaxIssue.None,
-    location: SourceLocation = SourceLocation {
-    }
+    location: SourceLocation = SourceLocation {}
 }
 
 enum SyntaxIssue {
@@ -163,8 +162,7 @@ enum SyntaxIssue {
 }
 
 fn new_inventory(
-    buffers: InventoryBuffers&, limits: Limits = Limits {
-    }
+    buffers: InventoryBuffers&, limits: Limits = Limits {}
 ) -> Inventory {
     assert(buffers.files.len == 0);
     assert(buffers.roots.len == 0);

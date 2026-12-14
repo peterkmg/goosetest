@@ -16,48 +16,47 @@ import src.generation.validation;
 let SENTINEL = "// goosetest:ephemeral-v1\n";
 
 fn generate(output: Output&, manifest: discovery::Manifest&, audit: discovery::MirrorAudit&,
-    spec: RootSpec, options: selection::Options = selection::Options {
-    }, fail_fast: bool = false) {
-    assert(!output.complete);
-    assert(output.source.len == 0);
-    if discovery::manifest_status(manifest) != 0 || !discovery::mirror_valid(audit) || manifest.cases.len == 0 {
-        fail(output, "", "generation requires a complete nonempty audited manifest");
-        return;
+    spec: RootSpec, options: selection::Options = selection::Options {}, fail_fast: bool = false) {
+        assert(!output.complete);
+        assert(output.source.len == 0);
+        if discovery::manifest_status(manifest) != 0 || !discovery::mirror_valid(audit) || manifest.cases.len == 0 {
+            fail(output, "", "generation requires a complete nonempty audited manifest");
+            return;
+        }
+        validate(output, manifest);
+        if output.error.len > 0 {
+            return;
+        }
+        let selected = selection::count(manifest, options);
+        if selected == 0 {
+            fail(output, "", "selection matched no cases");
+            return;
+        }
+        let effective_fail_fast = spec.fail_fast || fail_fast;
+        emit_preamble(output, manifest, spec);
+        output.preamble_bytes = output.source.len;
+        if output.error.len > 0 {
+            return;
+        }
+        emit_cases(output, manifest, options);
+        if output.error.len > 0 {
+            return;
+        }
+        emit_suite_functions(output, manifest);
+        if output.error.len > 0 {
+            return;
+        }
+        emit_completion(output);
+        if output.error.len > 0 {
+            return;
+        }
+        emit_runner(output, manifest, spec, selected, effective_fail_fast);
+        if output.error.len > 0 {
+            return;
+        }
+        emit_main(output, spec);
+        output.complete = output.error.len == 0;
     }
-    validate(output, manifest);
-    if output.error.len > 0 {
-        return;
-    }
-    let selected = selection::count(manifest, options);
-    if selected == 0 {
-        fail(output, "", "selection matched no cases");
-        return;
-    }
-    let effective_fail_fast = spec.fail_fast || fail_fast;
-    emit_preamble(output, manifest, spec);
-    output.preamble_bytes = output.source.len;
-    if output.error.len > 0 {
-        return;
-    }
-    emit_cases(output, manifest, options);
-    if output.error.len > 0 {
-        return;
-    }
-    emit_suite_functions(output, manifest);
-    if output.error.len > 0 {
-        return;
-    }
-    emit_completion(output);
-    if output.error.len > 0 {
-        return;
-    }
-    emit_runner(output, manifest, spec, selected, effective_fail_fast);
-    if output.error.len > 0 {
-        return;
-    }
-    emit_main(output, spec);
-    output.complete = output.error.len == 0;
-}
 
 // Line one is the ephemeral sentinel; imports resolve from the project root like the old tree.
 fn emit_preamble(output: Output&, manifest: discovery::Manifest&, spec: RootSpec) {
@@ -187,30 +186,30 @@ fn emit_completion(output: Output&) {
 
 fn emit_runner(output: Output&, manifest: discovery::Manifest&, spec: RootSpec, selected: i64,
     fail_fast: bool) {
-    var out: u8[>..] = [];
-    out.append("// One result arena per run; cases execute in manifest order.\n");
-    out.append("fn gt_run_all() -> i32 {\n");
-    out.append("    var cases: goosetest::CaseResult[>..] = [];\n");
-    out.append("    var failures: goosetest::Failure[>..] = [];\n");
-    out.append("    var diagnostics: u8[>..] = [];\n");
-    out.append("    var metadata: u8[>..] = [];\n");
-    out.append("    let limits = goosetest::Limits {\n");
-    format(out, "        cases: ", manifest.cases.len, ",\n        metadata_bytes: ",
-        metadata_size(manifest, fail_fast), ",\n        ..\n    };\n");
-    out.append("    var results = goosetest::new_results(cases, failures, diagnostics, metadata, limits);\n");
-    if fail_fast {
-        out.append("    results.fail_fast = true;\n");
+        var out: u8[>..] = [];
+        out.append("// One result arena per run; cases execute in manifest order.\n");
+        out.append("fn gt_run_all() -> i32 {\n");
+        out.append("    var cases: goosetest::CaseResult[>..] = [];\n");
+        out.append("    var failures: goosetest::Failure[>..] = [];\n");
+        out.append("    var diagnostics: u8[>..] = [];\n");
+        out.append("    var metadata: u8[>..] = [];\n");
+        out.append("    let limits = goosetest::Limits {\n");
+        format(out, "        cases: ", manifest.cases.len, ",\n        metadata_bytes: ",
+            metadata_size(manifest, fail_fast), ",\n        ..\n    };\n");
+        out.append("    var results = goosetest::new_results(cases, failures, diagnostics, metadata, limits);\n");
+        if fail_fast {
+            out.append("    results.fail_fast = true;\n");
+        }
+        out.append("    var t = goosetest::Test {\n        results: results,\n        ..\n    };\n");
+        for index in 0..manifest.cases.len {
+            format(out, "    gt_case_", index, "(t);\n");
+        }
+        format(out, "    reporting::report(results, ", selected, ");\n");
+        format(out, "    return gt_finish_completion(goosetest::run_status(results), \"",
+            literal(spec.completion_path), "\");\n");
+        out.append("}\n\n");
+        append_source(output, out);
     }
-    out.append("    var t = goosetest::Test {\n        results: results,\n        ..\n    };\n");
-    for index in 0..manifest.cases.len {
-        format(out, "    gt_case_", index, "(t);\n");
-    }
-    format(out, "    reporting::report(results, ", selected, ");\n");
-    format(out, "    return gt_finish_completion(goosetest::run_status(results), \"",
-        literal(spec.completion_path), "\");\n");
-    out.append("}\n\n");
-    append_source(output, out);
-}
 
 // The configured hooks wrap the whole run; a failed setup still reaches teardown.
 fn emit_main(output: Output&, spec: RootSpec) {

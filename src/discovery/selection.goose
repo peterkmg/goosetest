@@ -26,8 +26,7 @@ fn suite_name(suite: Suite) -> const u8[:] {
     return "all";
 }
 
-fn matches(manifest: discovery::Manifest&, entry: discovery::Case, options: Options = Options {
-    }) -> bool {
+fn matches(manifest: discovery::Manifest&, entry: discovery::Case, options: Options = Options {}) -> bool {
     let kind = manifest.suites[entry.suite_index].kind;
     if kind != discovery::RootKind.Unit && kind != discovery::RootKind.Integration {
         return false;
@@ -41,8 +40,7 @@ fn matches(manifest: discovery::Manifest&, entry: discovery::Case, options: Opti
     return find(discovery::manifest_text(manifest, entry.identity), options.filter) >= 0;
 }
 
-fn count(manifest: discovery::Manifest&, options: Options = Options {
-    }) -> i64 {
+fn count(manifest: discovery::Manifest&, options: Options = Options {}) -> i64 {
     var selected: i64 = 0;
     for entry in manifest.cases {
         if matches(manifest, entry, options) {

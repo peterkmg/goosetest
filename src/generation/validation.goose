@@ -64,8 +64,7 @@ fn valid_path(path: u8[:], kind: discovery::RootKind, configured: bool = false) 
     }
     let stem = path[..path.len - 6];
     var start: i64 = 0;
-    for byte,
-    index in stem {
+    for byte, index in stem {
         if byte == '/' {
             if !identifier(stem[start..index]) {
                 return false;
@@ -80,10 +79,10 @@ fn import_path(path: u8[:]) -> u8[>..] {
     var result: u8[>..] = [];
     for byte in path[..path.len - 6] {
         result.push(if byte == '/' {
-                '.'
-            } else {
-                byte
-            });
+            '.'
+        } else {
+            byte
+        });
     }
     return result;
 }

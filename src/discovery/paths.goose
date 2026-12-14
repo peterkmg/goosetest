@@ -79,8 +79,7 @@ fn record_path(inventory: Inventory&, path: u8[:], depth: i64) -> Span {
         fail(inventory, Error.PathStorageLimit, path, 0, inventory.limits.max_path_storage_bytes);
     }
     if inventory.error != Error.None {
-        return Span {
-        };
+        return Span {};
     }
     let span = Span {
         offset: inventory.paths.len,

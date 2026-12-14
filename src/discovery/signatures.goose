@@ -19,8 +19,7 @@ struct Parser {
     inline_count: i64 = 0,
     prefix_started: bool = false,
     seen_declaration: bool = false,
-    metadata: Metadata = Metadata {
-    },
+    metadata: Metadata = Metadata {},
 }
 struct Signature {
     count: i64 = 0,
@@ -39,8 +38,7 @@ fn here(parser: Parser&) -> SourceLocation {
     if parser.tokens.len > 0 {
         return parser.tokens[parser.tokens.len - 1].location;
     }
-    return SourceLocation {
-    };
+    return SourceLocation {};
 }
 
 fn parse_error(parser: Parser&, issue: SyntaxIssue) {
@@ -94,8 +92,7 @@ fn identifier(parser: Parser&) -> Token {
     parse_error(parser, SyntaxIssue.Identifier);
     return Token {
         kind: TokenKind.Identifier,
-        span: Span {
-        },
+        span: Span {},
         location: here(parser),
         end_line: here(parser).line,
         ..
@@ -145,8 +142,7 @@ fn parameter(parser: Parser&) -> i32 {
 }
 
 fn parse_signature(parser: Parser&) -> Signature {
-    var signature = Signature {
-    };
+    var signature = Signature {};
     if !take(parser, "(") {
         return signature;
     }
